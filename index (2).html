@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MagicMall — Sticker Color Remapper</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080b12;--s0:#0d1117;--s1:#111827;--s2:#1a2233;
+  --border:#1f2d3d;--border2:#2a3a50;
+  --text:#e2e8f4;--sub:#6b7f9a;
+  --acc:#3b82f6;--acc2:#60a5fa;
+  --green:#34d399;--yellow:#fbbf24;--pink:#f472b6;
+  --mono:'Space Mono',monospace;--sans:'Sora',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;font-size:14px;line-height:1.5;overflow-x:hidden;}
+
+/* Header */
+header{position:sticky;top:0;z-index:200;background:rgba(8,11,18,.9);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);padding:0 28px;height:56px;display:flex;align-items:center;gap:14px;}
+.brand-logo{height:28px;width:auto;object-fit:contain;}
+.brand-fallback{height:28px;width:28px;border-radius:7px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+.brand-name{font-family:var(--sans);font-size:16px;font-weight:700;letter-spacing:-.4px;}
+.brand-name span{color:var(--acc2);}
+.pill{font-family:var(--mono);font-size:9px;padding:2px 8px;border-radius:99px;background:rgba(59,130,246,.1);color:var(--acc2);border:1px solid rgba(59,130,246,.2);letter-spacing:.5px;}
+.header-right{margin-left:auto;font-family:var(--mono);font-size:10px;color:#2a3a50;letter-spacing:.8px;text-transform:uppercase;}
+
+/* Layout */
+.page{max-width:1280px;margin:0 auto;padding:28px 24px;}
+
+/* Drop zone */
+.drop-zone{border:2px dashed var(--border2);border-radius:20px;padding:52px 32px;text-align:center;cursor:pointer;background:var(--s0);transition:all .2s;}
+.drop-zone:hover,.drop-zone.over{border-color:var(--acc);background:rgba(59,130,246,.04);transform:translateY(-1px);}
+.dz-icon{font-size:44px;margin-bottom:14px;display:block;}
+.dz-title{font-size:18px;font-weight:600;margin-bottom:6px;}
+.dz-sub{font-size:12px;color:var(--sub);font-family:var(--mono);margin-bottom:20px;}
+.dz-sub code{background:var(--s2);border:1px solid var(--border2);border-radius:4px;padding:2px 8px;color:var(--acc2);font-size:11px;}
+#file-input{display:none;}
+
+/* Buttons */
+.btn{padding:9px 20px;border-radius:10px;border:none;cursor:pointer;font-family:var(--sans);font-size:13px;font-weight:600;transition:all .15s;display:inline-flex;align-items:center;gap:7px;}
+.btn-blue{background:linear-gradient(135deg,#3b82f6,#6366f1);color:#fff;box-shadow:0 4px 16px rgba(59,130,246,.25);}
+.btn-blue:hover{transform:translateY(-1px);box-shadow:0 6px 22px rgba(59,130,246,.38);}
+.btn-ghost{background:var(--s2);border:1px solid var(--border2);color:var(--sub);font-size:12px;padding:6px 14px;}
+.btn-ghost:hover{border-color:var(--acc);color:var(--acc2);}
+.btn-sm{padding:5px 12px;font-size:11px;border-radius:7px;}
+
+/* Workspace */
+.workspace{display:none;grid-template-columns:300px 1fr;gap:20px;align-items:start;margin-top:24px;}
+.workspace.on{display:grid;}
+
+/* Panel */
+.panel{background:var(--s0);border:1px solid var(--border);border-radius:16px;overflow:hidden;}
+.ph{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10px;color:var(--sub);text-transform:uppercase;letter-spacing:.8px;}
+.dot{width:7px;height:7px;border-radius:50%;}
+.dot-blue{background:#3b82f6;box-shadow:0 0 6px #3b82f6;}
+.dot-green{background:#34d399;box-shadow:0 0 6px #34d399;}
+.dot-yellow{background:#fbbf24;box-shadow:0 0 6px #fbbf24;}
+.dot-pink{background:#f472b6;box-shadow:0 0 6px #f472b6;}
+
+/* Preview */
+.preview-bg{padding:20px;display:flex;align-items:center;justify-content:center;background:repeating-conic-gradient(#0f1622 0% 25%,#0d1117 0% 50%) 0 0/18px 18px;min-height:260px;}
+#lottie-box{width:220px;height:220px;border-radius:14px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.6);}
+.file-tag{padding:10px 16px;border-top:1px solid var(--border);font-family:var(--mono);font-size:10px;color:var(--sub);display:flex;align-items:center;gap:6px;overflow:hidden;}
+.file-tag span{color:var(--acc2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* Stats */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;}
+.stat{padding:14px 16px;text-align:center;border-bottom:1px solid var(--border);}
+.stat:nth-child(odd){border-right:1px solid var(--border);}
+.stat:nth-child(3),.stat:nth-child(4){border-bottom:none;}
+.stat-val{font-family:var(--mono);font-size:20px;font-weight:700;line-height:1;}
+.stat-lbl{font-size:10px;color:var(--sub);margin-top:4px;}
+
+/* Groups section */
+.groups-shell{background:var(--s0);border:1px solid var(--border);border-radius:16px;overflow:hidden;}
+#groups-wrap{padding:14px;display:flex;flex-direction:column;gap:10px;}
+
+/* Group card */
+.gcard{border:1px solid var(--border);border-radius:12px;overflow:hidden;transition:border-color .2s;}
+.gcard:hover{border-color:var(--border2);}
+.gc-bar{height:6px;width:100%;display:block;}
+.gc-head{padding:12px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;background:var(--s1);}
+.gc-badge{width:34px;height:34px;border-radius:8px;flex-shrink:0;border:1px solid rgba(255,255,255,.1);}
+.gc-info{flex:1;min-width:0;}
+.gc-name{font-size:13px;font-weight:600;}
+.gc-sub{font-size:10px;color:var(--sub);font-family:var(--mono);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.gc-arrow{color:var(--sub);font-size:10px;transition:transform .2s;flex-shrink:0;}
+.gcard.open .gc-arrow{transform:rotate(180deg);}
+.gc-body{display:none;border-top:1px solid var(--border);}
+.gcard.open .gc-body{display:block;}
+
+/* Swatches */
+.gc-swatches{padding:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;}
+.sw-wrap{display:flex;flex-direction:column;align-items:center;gap:3px;}
+.sw-box{width:34px;height:34px;border-radius:7px;border:1px solid rgba(255,255,255,.08);cursor:pointer;transition:transform .15s;}
+.sw-box:hover{transform:scale(1.1);}
+.sw-hex{font-family:var(--mono);font-size:9px;color:var(--sub);}
+
+/* Input row */
+.gc-input-row{padding:0 14px 14px;display:flex;align-items:center;gap:8px;}
+.cw{display:flex;align-items:center;border:1px solid var(--border2);border-radius:9px;overflow:hidden;background:var(--s2);flex:1;transition:border-color .2s;}
+.cw:focus-within{border-color:var(--acc);}
+.cw input[type=color]{width:40px;height:38px;border:none;background:transparent;cursor:pointer;padding:4px 6px;flex-shrink:0;}
+.cw input[type=color]::-webkit-color-swatch-wrapper{padding:0;}
+.cw input[type=color]::-webkit-color-swatch{border:none;border-radius:4px;}
+.cw input[type=text]{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:var(--mono);font-size:12px;padding:0 10px;letter-spacing:.8px;}
+
+/* Output */
+.gc-output{border-top:1px solid var(--border);padding:14px;}
+.out-label{font-family:var(--mono);font-size:9px;color:var(--sub);text-transform:uppercase;letter-spacing:.8px;display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
+.strip{height:8px;border-radius:99px;width:100%;}
+.strip-row{display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+.strip-tag{font-family:var(--mono);font-size:9px;color:var(--sub);width:36px;flex-shrink:0;}
+
+/* Map rows */
+.map-rows{display:flex;flex-direction:column;gap:0;margin-top:10px;}
+.mrow{display:grid;grid-template-columns:22px 1fr 20px 22px 1fr 24px;gap:6px;align-items:center;padding:5px 2px;}
+.mrow+.mrow{border-top:1px solid rgba(255,255,255,.03);}
+.mr-dot{width:20px;height:20px;border-radius:5px;border:1px solid rgba(255,255,255,.08);}
+.mr-hex{font-family:var(--mono);font-size:11px;color:var(--sub);}
+.mr-arr{color:#2a3a50;text-align:center;font-size:12px;}
+.mr-hex-new{font-family:var(--mono);font-size:11px;color:var(--text);font-weight:700;}
+.mr-copy{width:22px;height:22px;border-radius:5px;background:transparent;border:1px solid var(--border2);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:10px;transition:all .15s;}
+.mr-copy:hover{border-color:var(--acc);color:var(--acc2);}
+
+/* Chips */
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;}
+.chip{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid var(--border2);background:var(--s2);cursor:pointer;transition:all .15s;}
+.chip:hover{border-color:var(--acc);color:var(--acc2);}
+.chip-dot{width:11px;height:11px;border-radius:3px;flex-shrink:0;border:1px solid rgba(255,255,255,.1);}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;z-index:999;background:var(--s2);border:1px solid var(--green);border-radius:10px;padding:10px 18px;font-family:var(--mono);font-size:12px;color:var(--green);box-shadow:0 4px 24px rgba(52,211,153,.15);transform:translateY(60px);opacity:0;pointer-events:none;transition:all .3s cubic-bezier(.34,1.56,.64,1);}
+.toast.on{transform:translateY(0);opacity:1;}
+
+/* Misc */
+.divider{height:1px;background:var(--border);}
+.empty-msg{padding:32px;text-align:center;color:#2a3a50;font-family:var(--mono);font-size:12px;}
+::-webkit-scrollbar{width:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:#1f2d3d;border-radius:99px;}
+@media(max-width:860px){.workspace{grid-template-columns:1fr;}.page{padding:16px;}}
+</style>
+</head>
+<body>
+
+<header>
+  <img src="Logo.svg" alt="MagicMall" class="brand-logo"
+       onerror="this.style.display='none';document.getElementById('bf').style.display='flex';">
+  <div id="bf" class="brand-fallback" style="display:none;">🛍</div>
+  <span class="brand-name">Magic<span>Mall</span></span>
+  <div style="display:flex;gap:6px;margin-left:8px;">
+    <span class="pill">JSON</span>
+    <span class="pill">TGS</span>
+  </div>
+  <span class="header-right">Sticker Color Remapper</span>
+</header>
+
+<div class="page">
+
+  <!-- Drop zone -->
+  <div class="drop-zone" id="dz" onclick="document.getElementById('file-input').click()">
+    <span class="dz-icon">🎨</span>
+    <div class="dz-title">Drop your Lottie / TGS sticker</div>
+    <div class="dz-sub">Supports <code>.json</code> Lottie files and <code>.tgs</code> Telegram stickers</div>
+    <button class="btn btn-blue" onclick="event.stopPropagation();document.getElementById('file-input').click()">Choose File</button>
+    <input type="file" id="file-input" accept=".json,.tgs">
+  </div>
+
+  <!-- Workspace -->
+  <div class="workspace" id="ws">
+
+    <!-- Left -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+      <div class="panel">
+        <div class="ph"><div class="dot dot-green"></div>Preview</div>
+        <div class="preview-bg"><div id="lottie-box"></div></div>
+        <div class="file-tag">📄 <span id="fname">—</span></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><div class="dot dot-yellow"></div>Design Stats</div>
+        <div class="stats-grid">
+          <div class="stat"><div class="stat-val" style="color:var(--acc2);" id="sc">—</div><div class="stat-lbl">Unique Colors</div></div>
+          <div class="stat"><div class="stat-val" style="color:var(--green);" id="sg">—</div><div class="stat-lbl">Color Groups</div></div>
+          <div class="stat"><div class="stat-val" style="color:var(--yellow);" id="sl">—</div><div class="stat-lbl">Layers</div></div>
+          <div class="stat"><div class="stat-val" style="color:var(--pink);" id="sf">—</div><div class="stat-lbl">FPS</div></div>
+        </div>
+      </div>
+      <button class="btn btn-ghost" style="width:100%;justify-content:center;" onclick="document.getElementById('file-input').click()">↑ Load different file</button>
+    </div>
+
+    <!-- Right: groups -->
+    <div class="groups-shell">
+      <div class="ph">
+        <div class="dot dot-pink"></div>Color Groups
+        <span style="margin-left:auto;" id="ph-count"></span>
+        <span style="margin-left:8px;font-size:9px;color:#2a3a50;">Enter a color per group → Apply</span>
+      </div>
+      <div id="groups-wrap">
+        <div class="empty-msg">Upload a file to see color groups</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────
+let lottieAnim = null;
+let allColors  = [];
+let groups     = [];
+
+// ─── File handling ───────────────────────────────────────────────
+const dz = document.getElementById('dz');
+const fi = document.getElementById('file-input');
+
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); handleFile(e.dataTransfer.files[0]); });
+fi.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); fi.value=''; });
+
+function handleFile(file) {
+  const r = new FileReader();
+  r.onload = e => {
+    try {
+      const bytes = new Uint8Array(e.target.result);
+      let json;
+      if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+        json = JSON.parse(pako.inflate(bytes, { to:'string' }));
+      } else {
+        json = JSON.parse(new TextDecoder().decode(bytes));
+      }
+      initDesign(json, file.name);
+    } catch(err) { alert('Could not parse file:\n' + err.message); }
+  };
+  r.readAsArrayBuffer(file);
+}
+
+// ─── Init ────────────────────────────────────────────────────────
+function initDesign(json, filename) {
+  if (lottieAnim) lottieAnim.destroy();
+  const box = document.getElementById('lottie-box');
+  box.innerHTML = '';
+  lottieAnim = lottie.loadAnimation({ container:box, renderer:'svg', loop:true, autoplay:true, animationData:json });
+
+  document.getElementById('fname').textContent = filename;
+  document.getElementById('sl').textContent = (json.layers||[]).length;
+  document.getElementById('sf').textContent = json.fr || '—';
+
+  const raw = [];
+  extractColors(json, raw);
+  allColors = dedup(raw);
+  groups    = buildGroups(allColors);
+
+  document.getElementById('sc').textContent = allColors.length;
+  document.getElementById('sg').textContent = groups.length;
+  document.getElementById('ph-count').textContent = groups.length + ' groups';
+
+  renderGroups();
+
+  dz.style.display = 'none';
+  document.getElementById('ws').classList.add('on');
+}
+
+// ─── Extraction ──────────────────────────────────────────────────
+function extractColors(obj, out) {
+  if (!obj || typeof obj !== 'object') return;
+  if ((obj.ty === 'fl' || obj.ty === 'st') && obj.c) {
+    const c = staticColor(obj.c);
+    if (c) out.push(c);
+  }
+  if ((obj.ty === 'gf' || obj.ty === 'gs') && obj.g) {
+    gradColors(obj.g).forEach(c => out.push(c));
+  }
+  if (Array.isArray(obj)) {
+    for (const v of obj) extractColors(v, out);
+  } else {
+    for (const v of Object.values(obj)) {
+      if (v && typeof v === 'object') extractColors(v, out);
+    }
+  }
+}
+
+function staticColor(prop) {
+  let k = prop.k;
+  if (Array.isArray(k) && k[0] && typeof k[0]==='object' && 's' in k[0]) k = k[0].s;
+  if (!Array.isArray(k) || k.length < 3) return null;
+  let [r,g,b] = k;
+  if (r>1||g>1||b>1){r/=255;g/=255;b/=255;}
+  return {r,g,b};
+}
+
+function gradColors(g) {
+  const out=[];
+  if (!g?.k) return out;
+  let k = g.k.k ?? g.k;
+  if (Array.isArray(k) && k[0] && typeof k[0]==='object' && 's' in k[0]) k = k[0].s;
+  if (!Array.isArray(k)) return out;
+  for (let i=0; i+3<k.length; i+=4) {
+    const r=k[i+1],gv=k[i+2],b=k[i+3];
+    if (!isNaN(r)&&!isNaN(gv)&&!isNaN(b)) out.push({r,g:gv,b});
+  }
+  return out;
+}
+
+function dedup(colors) {
+  const map = new Map();
+  for (const c of colors) {
+    const hex = toHex(c.r,c.g,c.b);
+    if (!map.has(hex)) map.set(hex,{...c,hex,count:0});
+    map.get(hex).count++;
+  }
+  return [...map.values()];
+}
+
+// ─── Grouping ────────────────────────────────────────────────────
+function buildGroups(colors) {
+  const HUE_THRESH = 28;
+  const groups = [];
+
+  for (const c of colors) {
+    const hsl = toHsl(c.r,c.g,c.b);
+
+    // Neutral (very low saturation)
+    if (hsl[1] < 0.08) {
+      let g = groups.find(g => g.type==='neutral');
+      if (!g) { g={type:'neutral',label:'Neutral / White',colors:[]}; groups.push(g); }
+      g.colors.push({...c,hsl});
+      continue;
+    }
+
+    const hDeg = hsl[0]*360;
+    let best=null, bestDiff=Infinity;
+    for (const g of groups) {
+      if (g.type!=='hue') continue;
+      const d = Math.abs(hueDiff(g.centerHue, hDeg));
+      if (d < HUE_THRESH && d < bestDiff) { bestDiff=d; best=g; }
+    }
+
+    if (!best) {
+      best={type:'hue',centerHue:hDeg,label:hueName(hDeg),colors:[]};
+      groups.push(best);
+    } else {
+      // Weighted center update
+      best.centerHue = (best.centerHue*best.colors.length + hDeg) / (best.colors.length+1);
+    }
+    best.colors.push({...c,hsl});
+  }
+
+  // Sort each group dark→light
+  for (const g of groups) {
+    g.colors.sort((a,b)=>a.hsl[2]-b.hsl[2]);
+    // Badge = most saturated
+    g.badge = g.colors.reduce((b,c)=>c.hsl[1]>b.hsl[1]?c:b, g.colors[0]);
+  }
+
+  groups.sort((a,b)=>{
+    if(a.type==='neutral') return 1;
+    if(b.type==='neutral') return -1;
+    return a.centerHue-b.centerHue;
+  });
+
+  return groups.filter(g=>g.colors.length>0);
+}
+
+function hueDiff(a,b){let d=a-b;while(d>180)d-=360;while(d<-180)d+=360;return d;}
+
+function hueName(h){
+  if(h<15||h>=345) return 'Red';
+  if(h<40)  return 'Orange';
+  if(h<65)  return 'Yellow / Orange';
+  if(h<155) return 'Green';
+  if(h<195) return 'Cyan / Teal';
+  if(h<255) return 'Blue';
+  if(h<290) return 'Purple / Violet';
+  return 'Pink / Magenta';
+}
+
+// ─── Render groups ───────────────────────────────────────────────
+function renderGroups() {
+  const wrap = document.getElementById('groups-wrap');
+  wrap.innerHTML = '';
+
+  if (!groups.length) {
+    wrap.innerHTML = '<div class="empty-msg">No colors found in this file.</div>';
+    return;
+  }
+
+  groups.forEach((g, gi) => {
+    const stops = g.colors.map(c=>c.hex).join(',');
+
+    const card = document.createElement('div');
+    card.className = 'gcard open';
+    card.id = `card-${gi}`;
+
+    card.innerHTML = `
+      <div class="gc-bar" style="background:linear-gradient(90deg,${stops});"></div>
+      <div class="gc-head" onclick="toggleCard(${gi})">
+        <div class="gc-badge" style="background:${g.badge.hex};"></div>
+        <div class="gc-info">
+          <div class="gc-name">${g.label}</div>
+          <div class="gc-sub">${g.colors.length} color${g.colors.length>1?'s':''} &nbsp;·&nbsp; ${g.colors[0].hex} → ${g.colors[g.colors.length-1].hex}</div>
+        </div>
+        <span class="gc-arrow">▼</span>
+      </div>
+      <div class="gc-body">
+
+        <!-- Original swatches: dark to light -->
+        <div class="gc-swatches" id="sw-${gi}"></div>
+
+        <div class="divider"></div>
+
+        <!-- Target color input for THIS group -->
+        <div style="padding:12px 14px 0;font-family:var(--mono);font-size:9px;color:var(--sub);text-transform:uppercase;letter-spacing:.8px;">
+          Target color for this group
+        </div>
+        <div class="gc-input-row">
+          <div class="cw">
+            <input type="color" id="cp-${gi}" value="${g.badge.hex}" oninput="syncHex(${gi})">
+            <input type="text"  id="ch-${gi}" value="${g.badge.hex.toUpperCase()}" maxlength="7" spellcheck="false" oninput="syncPicker(${gi})" placeholder="#000000">
+          </div>
+          <button class="btn btn-blue btn-sm" onclick="remapGroup(${gi})">Apply →</button>
+        </div>
+
+        <!-- Output area -->
+        <div id="out-${gi}"></div>
+      </div>
+    `;
+
+    // Swatches (dark → light = index 0 → last)
+    const swWrap = card.querySelector(`#sw-${gi}`);
+    g.colors.forEach(c => {
+      const d = document.createElement('div');
+      d.className = 'sw-wrap';
+      d.innerHTML = `<div class="sw-box" style="background:${c.hex};" title="${c.hex}"></div><div class="sw-hex">${c.hex}</div>`;
+      swWrap.appendChild(d);
+    });
+
+    wrap.appendChild(card);
+  });
+}
+
+function toggleCard(gi) {
+  document.getElementById(`card-${gi}`).classList.toggle('open');
+}
+
+// ─── Picker sync ─────────────────────────────────────────────────
+function syncHex(gi) {
+  document.getElementById(`ch-${gi}`).value = document.getElementById(`cp-${gi}`).value.toUpperCase();
+}
+function syncPicker(gi) {
+  const v = document.getElementById(`ch-${gi}`).value.trim();
+  const h = v.startsWith('#')?v:'#'+v;
+  if (/^#[0-9a-fA-F]{6}$/.test(h)) document.getElementById(`cp-${gi}`).value = h;
+}
+
+// ─── Remap group ─────────────────────────────────────────────────
+function remapGroup(gi) {
+  const g = groups[gi];
+  let hex = document.getElementById(`ch-${gi}`).value.trim();
+  if (!hex.startsWith('#')) hex='#'+hex;
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) { alert('Enter a valid hex color like #ff0000'); return; }
+
+  const tRgb = hexToRgb(hex);
+  const tHsl = toHsl(tRgb.r/255, tRgb.g/255, tRgb.b/255);
+
+  // Reference = badge (most saturated = the "base" color of this group)
+  const refHsl = g.badge.hsl;
+
+  // Remap each color maintaining gradient relationships
+  const mapped = g.colors.map(c => {
+    const oh = c.hsl;
+
+    // 1. Hue: rotate by same delta as ref→target
+    let newH;
+    if (tHsl[1] < 0.05) {
+      newH = 0; // grayscale target
+    } else {
+      const dH = tHsl[0] - refHsl[0];
+      newH = ((oh[0] + dH) % 1 + 1) % 1;
+    }
+
+    // 2. Saturation: scale proportionally to target
+    let newS;
+    if (tHsl[1] < 0.05) {
+      newS = 0; // desaturate for grayscale targets
+    } else if (refHsl[1] < 0.01) {
+      newS = tHsl[1] * oh[1];
+    } else {
+      newS = Math.min(1, oh[1] * (tHsl[1] / refHsl[1]));
+    }
+
+    // 3. Lightness: shift by same delta ref→target
+    //    So the darkest stays darkest, lightest stays lightest, just shifted
+    const dL = tHsl[2] - refHsl[2];
+    const newL = Math.max(0.03, Math.min(0.97, oh[2] + dL));
+
+    const rgb = fromHsl(newH, newS, newL);
+    const newHex = toHex(rgb[0]/255, rgb[1]/255, rgb[2]/255);
+    return { origHex:c.hex, newHex, origHsl:oh, newHsl:[newH,newS,newL] };
+  });
+
+  renderOutput(gi, mapped, hex);
+}
+
+// ─── Render output ───────────────────────────────────────────────
+function renderOutput(gi, mapped, targetHex) {
+  const outEl = document.getElementById(`out-${gi}`);
+  const origStops = groups[gi].colors.map(c=>c.hex).join(',');
+  const newStops  = mapped.map(m=>m.newHex).join(',');
+
+  const html = document.createElement('div');
+  html.className = 'gc-output';
+
+  // Gradient comparison
+  html.innerHTML = `
+    <div class="out-label">Gradient comparison <button class="btn btn-ghost btn-sm" onclick="copyGroupAll(${gi})">Copy all new</button></div>
+    <div class="strip-row">
+      <span class="strip-tag">Before</span>
+      <div class="strip" style="background:linear-gradient(90deg,${origStops});"></div>
+    </div>
+    <div class="strip-row">
+      <span class="strip-tag">After</span>
+      <div class="strip" style="background:linear-gradient(90deg,${newStops});"></div>
+    </div>
+
+    <div style="font-family:var(--mono);font-size:9px;color:var(--sub);text-transform:uppercase;letter-spacing:.8px;margin-top:12px;margin-bottom:4px;">
+      Color mapping (original → remapped)
+    </div>
+    <div class="map-rows" id="mr-${gi}"></div>
+
+    <div style="font-family:var(--mono);font-size:9px;color:var(--sub);text-transform:uppercase;letter-spacing:.8px;margin-top:12px;margin-bottom:6px;">
+      New codes for Lottielab
+    </div>
+    <div class="chips" id="chips-${gi}"></div>
+  `;
+
+  // Map rows
+  const mrWrap = html.querySelector(`#mr-${gi}`);
+  mapped.forEach(m => {
+    const row = document.createElement('div');
+    row.className = 'mrow';
+    row.innerHTML = `
+      <div class="mr-dot" style="background:${m.origHex};"></div>
+      <div class="mr-hex">${m.origHex}</div>
+      <div class="mr-arr">→</div>
+      <div class="mr-dot" style="background:${m.newHex};"></div>
+      <div class="mr-hex-new">${m.newHex}</div>
+      <button class="mr-copy" onclick="cpText('${m.newHex}')" title="Copy">⎘</button>
+    `;
+    mrWrap.appendChild(row);
+  });
+
+  // Chips
+  const chipsEl = html.querySelector(`#chips-${gi}`);
+  const unique = [...new Set(mapped.map(m=>m.newHex))];
+  unique.forEach(hex => {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.innerHTML = `<span class="chip-dot" style="background:${hex};"></span>${hex}`;
+    chip.onclick = () => cpText(hex);
+    chipsEl.appendChild(chip);
+  });
+
+  // Store for copy all
+  groups[gi]._mapped = mapped;
+
+  outEl.innerHTML = '';
+  outEl.appendChild(html);
+}
+
+function copyGroupAll(gi) {
+  const g = groups[gi];
+  if (!g._mapped) return;
+  const txt = g._mapped.map(m=>`${m.origHex} → ${m.newHex}`).join('\n');
+  cpText(txt, `Copied ${g._mapped.length} color mappings`);
+}
+
+// ─── Color math ──────────────────────────────────────────────────
+function toHsl(r,g,b){
+  const max=Math.max(r,g,b),min=Math.min(r,g,b);
+  let h=0,s=0,l=(max+min)/2;
+  if(max!==min){
+    const d=max-min;
+    s=l>.5?d/(2-max-min):d/(max+min);
+    switch(max){
+      case r:h=((g-b)/d+(g<b?6:0))/6;break;
+      case g:h=((b-r)/d+2)/6;break;
+      case b:h=((r-g)/d+4)/6;break;
+    }
+  }
+  return[h,s,l];
+}
+
+function fromHsl(h,s,l){
+  if(s===0){const v=Math.round(l*255);return[v,v,v];}
+  const q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;
+  return[Math.round(hq(p,q,h+1/3)*255),Math.round(hq(p,q,h)*255),Math.round(hq(p,q,h-1/3)*255)];
+}
+function hq(p,q,t){
+  if(t<0)t+=1;if(t>1)t-=1;
+  if(t<1/6)return p+(q-p)*6*t;
+  if(t<1/2)return q;
+  if(t<2/3)return p+(q-p)*(2/3-t)*6;
+  return p;
+}
+
+function toHex(r,g,b){
+  const h=x=>Math.round(Math.max(0,Math.min(1,x))*255).toString(16).padStart(2,'0');
+  return'#'+h(r)+h(g)+h(b);
+}
+
+function hexToRgb(hex){
+  const r=/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return r?{r:parseInt(r[1],16),g:parseInt(r[2],16),b:parseInt(r[3],16)}:null;
+}
+
+// ─── Clipboard / toast ───────────────────────────────────────────
+function cpText(text, msg) {
+  navigator.clipboard.writeText(text).then(()=>{
+    const t=document.getElementById('toast');
+    t.textContent = msg || ('✓ Copied  ' + (text.length>20?text.substring(0,20)+'…':text));
+    t.classList.add('on');
+    clearTimeout(t._t);
+    t._t=setTimeout(()=>t.classList.remove('on'),2200);
+  });
+}
+</script>
+</body>
+</html>
